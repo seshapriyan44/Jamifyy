@@ -1,0 +1,291 @@
+{
+  "entities": {
+    "PlaybackState": {
+      "title": "PlaybackState",
+      "description": "Synchronized playback state controlled strictly by the room host.",
+      "type": "object",
+      "properties": {
+        "isPlaying": {
+          "type": "boolean",
+          "description": "Whether playback is currently active."
+        },
+        "currentTrackId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$",
+          "description": "ID of the active queue item, or empty string when idle."
+        },
+        "currentVideoId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 11,
+          "pattern": "^(|[a-zA-Z0-9_\\-]{11})$",
+          "description": "Official 11-character YouTube video ID of the active track, or empty string when idle."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["idle", "loading", "playing", "paused", "buffering", "ended", "error"],
+          "description": "Current playback lifecycle status reported by the host player."
+        },
+        "positionSeconds": {
+          "type": "number",
+          "description": "Current playback position in seconds (0 to 86400)."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["none", "youtube"],
+          "description": "Active playback engine source."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the host who issued the last playback update."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last playback state change."
+        }
+      },
+      "required": ["isPlaying", "currentTrackId", "positionSeconds", "source", "updatedBy", "updatedAt"]
+    },
+    "Room": {
+      "title": "Room",
+      "description": "A collaborative listening room identified by a 6-character shareable room code.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-HJ-NP-Z2-9]{6}$",
+          "description": "Unique 6-character uppercase room code excluding ambiguous characters."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Display name of the listening room."
+        },
+        "hostId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the current room host. Transferable atomically to another active listener via host transfer."
+        },
+        "hostName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "description": "Display username of the current host, verified against the target participant record during host transfer."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "ended"],
+          "description": "Lifecycle status of the room. Once ended, updates are locked."
+        },
+        "playback": {
+          "type": "object",
+          "$ref": "#/entities/PlaybackState",
+          "description": "Current synchronized playback state."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the room was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the most recent room update."
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Expiration timestamp (24 hours after creation)."
+        },
+        "roomInstanceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique immutable identifier for this specific room instance to isolate rooms when codes are reused."
+        }
+      },
+      "required": ["code", "name", "hostId", "hostName", "status", "playback", "createdAt", "updatedAt", "expiresAt"]
+    },
+    "Participant": {
+      "title": "Participant",
+      "description": "Temporary listener identity joined to a room via Firebase Anonymous Authentication.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "username": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "description": "Chosen display name for this room."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["host", "listener"],
+          "description": "Participant role derived from room.hostId on join and swapped atomically during host transfer."
+        },
+        "avatarColor": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "description": "Hex color for participant initials badge."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether the participant is currently active in the room."
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the participant joined."
+        },
+        "lastSeenAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the participant's latest heartbeat or update."
+        }
+      },
+      "required": ["uid", "username", "role", "avatarColor", "isActive", "joinedAt", "lastSeenAt"]
+    },
+    "QueueItem": {
+      "title": "QueueItem",
+      "description": "A song request or track entry inside a room's shared real-time queue.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Document identifier for the queue entry."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Song title."
+        },
+        "artist": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80,
+          "description": "Artist or channel name."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["request", "youtube", "spotify"],
+          "description": "Origin of the queue entry."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending_source", "ready", "played"],
+          "description": "Readiness status for future YouTube playback matching."
+        },
+        "externalUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300,
+          "pattern": "^(|https://[^\\s]+)$",
+          "description": "Optional source link (HTTPS YouTube or Spotify URL) for future phase resolution."
+        },
+        "addedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the participant who added this entry."
+        },
+        "addedByName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "description": "Display name of the participant who added this entry."
+        },
+        "position": {
+          "type": "number",
+          "description": "Ordering value (integer/timestamp ms >= 0) for queue sequence."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the track was queued."
+        },
+        "youtubeVideoId": {
+          "type": "string",
+          "minLength": 11,
+          "maxLength": 11,
+          "pattern": "^[a-zA-Z0-9_\\-]{11}$",
+          "description": "Official 11-character YouTube video ID for source='youtube' items."
+        },
+        "thumbnailUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300,
+          "pattern": "^(|https://[^\\s]+)$",
+          "description": "Optional HTTPS thumbnail URL from YouTube Data API v3."
+        },
+        "durationSeconds": {
+          "type": "number",
+          "description": "Optional video duration in seconds (0 to 86400)."
+        },
+        "durationText": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 16,
+          "description": "Optional formatted duration label (e.g., 4:13)."
+        },
+        "roomInstanceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Optional immutable room instance identifier scoping the queue item to a specific room lifecycle when room codes are reused."
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "artist",
+        "source",
+        "status",
+        "externalUrl",
+        "addedByUid",
+        "addedByName",
+        "position",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/Room" },
+      "description": "Listening rooms keyed by uppercase 6-character shareable room code."
+    },
+    "/rooms/{roomId}/participants/{userId}": {
+      "schema": { "$ref": "#/entities/Participant" },
+      "description": "Active participants scoped to a listening room. Deleted on voluntary leave or reversible host Disconnect."
+    },
+    "/rooms/{roomId}/queue/{itemId}": {
+      "schema": { "$ref": "#/entities/QueueItem" },
+      "description": "Shared real-time music queue items scoped to a listening room."
+    }
+  }
+}

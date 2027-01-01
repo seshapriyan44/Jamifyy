@@ -1,0 +1,8 @@
+{
+  "name": "Jamifyy",
+  "description": "Collaborative music listening rooms powered by Firebase real-time sync. Create or join a room with a shareable code and build a shared queue together.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

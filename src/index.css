@@ -1,0 +1,463 @@
+@import "tailwindcss";
+
+@theme {
+  --color-well: #060708;
+  --color-canvas: #0A0B0D;
+  --color-rail: #101216;
+  --color-surface: #15181E;
+  --color-surface-hover: #1D2129;
+  --color-line: #232830;
+  --color-line-strong: #343C47;
+  --color-ink: #F5F6F3;
+  --color-ink-muted: #A1A9B3;
+  --color-ink-subtle: #707884;
+  --color-accent: #C9F23D;
+  --color-accent-hover: #D7F766;
+  --color-accent-press: #B5DC2C;
+  --color-accent-ink: #060708;
+  --color-seafoam: #3AB398;
+  --color-danger: #F87171;
+  --color-warning: #FBBF24;
+
+  --font-display: "Bricolage Grotesque", system-ui, -apple-system, sans-serif;
+  --font-sans: "Manrope", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    --ease-editorial: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    background-color: #0A0B0D;
+    color: #F5F6F3;
+    font-family: var(--font-sans);
+    letter-spacing: 0.005em;
+  }
+
+  body {
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  /* Subtle matte sleeve-stock grain (never intercepts clicks or blurs video) */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0.032;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+    background-repeat: repeat;
+  }
+
+  #root {
+    position: relative;
+    z-index: 1;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+  }
+
+  *:focus-visible {
+    outline: 2px solid #C9F23D;
+    outline-offset: 2px;
+  }
+}
+
+/* Refined console scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #232830;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #343C47;
+}
+
+/* Machined Hi-Fi lime scrubber bar for host playback */
+input[type="range"].jamify-scrubber {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 1px;
+  cursor: pointer;
+}
+
+input[type="range"].jamify-scrubber::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 1px;
+  background: transparent;
+}
+
+input[type="range"].jamify-scrubber::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 10px;
+  height: 18px;
+  margin-top: -7px;
+  border-radius: 1px;
+  background: #C9F23D;
+  border: 1.5px solid #060708;
+  box-shadow: 0 0 0 1px rgba(201, 242, 61, 0.4);
+  transition: transform 140ms var(--ease-editorial);
+}
+
+input[type="range"].jamify-scrubber:hover::-webkit-slider-thumb {
+  transform: scaleY(1.12);
+}
+
+input[type="range"].jamify-scrubber::-moz-range-thumb {
+  width: 10px;
+  height: 18px;
+  border-radius: 1px;
+  background: #C9F23D;
+  border: 1.5px solid #060708;
+  box-shadow: 0 0 0 1px rgba(201, 242, 61, 0.4);
+  transition: transform 140ms var(--ease-editorial);
+}
+
+/* Vinyl record rotation driven strictly by animation-play-state so pausing holds exact angle */
+@keyframes jamify-vinyl-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.jamify-vinyl-disc {
+  animation: jamify-vinyl-spin 16s linear infinite;
+  will-change: transform;
+}
+
+.jamify-vinyl-spinning {
+  animation-play-state: running;
+}
+
+.jamify-vinyl-paused {
+  animation-play-state: paused;
+}
+
+/* Editorial entrance & overlay motion (compositor-only: transform & opacity) */
+@keyframes jamify-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes jamify-dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98) translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes jamify-toast-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes jamify-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.jamify-enter {
+  animation: jamify-rise 420ms var(--ease-editorial) both;
+}
+
+.jamify-enter-delay-1 {
+  animation: jamify-rise 460ms var(--ease-editorial) 70ms both;
+}
+
+.jamify-enter-delay-2 {
+  animation: jamify-rise 480ms var(--ease-editorial) 140ms both;
+}
+
+.jamify-dialog {
+  animation: jamify-dialog-in 180ms var(--ease-editorial) both;
+}
+
+.jamify-backdrop {
+  animation: jamify-backdrop-in 150ms ease-out both;
+}
+
+.jamify-toast {
+  animation: jamify-toast-in 190ms var(--ease-editorial) both;
+}
+
+/* V3.1 refined motion primitives (compositor-only: transform & opacity) */
+@keyframes jamify-eq {
+  0%, 100% {
+    transform: scaleY(0.24);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes jamify-panel-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes jamify-row-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes jamify-track-change {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 7px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes jamify-drawer-in {
+  from {
+    transform: translate3d(28px, 0, 0);
+    opacity: 0;
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes jamify-dialog-out {
+  from {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.97) translate3d(0, 6px, 0);
+  }
+}
+
+@keyframes jamify-backdrop-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes jamify-toast-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+}
+
+@keyframes jamify-hero-ambient {
+  0%, 100% {
+    opacity: 0.72;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: translate3d(-10px, 12px, 0) scale(1.06);
+  }
+}
+
+@keyframes jamify-rim-breathe {
+  0%, 100% {
+    opacity: 0.62;
+    transform: scale(0.99);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+
+@keyframes jamify-pop {
+  0% {
+    opacity: 0.4;
+    transform: scale(0.76);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.jamify-eq-bar {
+  animation: jamify-eq 820ms ease-in-out infinite;
+  will-change: transform;
+}
+
+.jamify-panel-in {
+  animation: jamify-panel-in 240ms var(--ease-editorial) both;
+}
+
+.jamify-row-in {
+  animation: jamify-row-in 260ms var(--ease-editorial) both;
+}
+
+.jamify-track-change {
+  animation: jamify-track-change 290ms var(--ease-editorial) both;
+}
+
+.jamify-drawer-in {
+  animation: jamify-drawer-in 230ms var(--ease-editorial) both;
+}
+
+.jamify-dialog-out {
+  animation: jamify-dialog-out 150ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.jamify-backdrop-out {
+  animation: jamify-backdrop-out 150ms ease-in forwards;
+}
+
+.jamify-toast-out {
+  animation: jamify-toast-out 160ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.jamify-hero-ambient {
+  animation: jamify-hero-ambient 9s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.jamify-rim-breathe {
+  animation: jamify-rim-breathe 4.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.jamify-pop {
+  animation: jamify-pop 240ms var(--ease-editorial) both;
+}
+
+/* Tactile console press feedback */
+.jamify-press {
+  transition: transform 130ms var(--ease-editorial), background-color 150ms ease, border-color 150ms ease, color 150ms ease, opacity 150ms ease, box-shadow 180ms ease;
+}
+
+.jamify-press:active:not(:disabled) {
+  transform: scale(0.975);
+}
+
+/* Atmospheric backdrops for Home editorial field and Listening Room console */
+.jamify-atmosphere-home {
+  background-image:
+    radial-gradient(56% 52% at 74% 38%, rgba(58, 179, 152, 0.11) 0%, transparent 72%),
+    radial-gradient(40% 34% at 10% 10%, rgba(201, 242, 61, 0.055) 0%, transparent 72%);
+}
+
+.jamify-atmosphere-room {
+  background-image:
+    radial-gradient(48% 36% at 50% 0%, rgba(58, 179, 152, 0.045) 0%, transparent 72%);
+}
+
+/* Subtle architectural draft grid for console plinth wells */
+.jamify-draft-grid {
+  background-image:
+    linear-gradient(to right, rgba(245, 246, 243, 0.028) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(245, 246, 243, 0.028) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.jamify-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.jamify-no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .jamify-vinyl-disc,
+  .jamify-eq-bar,
+  .jamify-hero-ambient,
+  .jamify-rim-breathe {
+    animation: none;
+  }
+
+  .jamify-enter,
+  .jamify-enter-delay-1,
+  .jamify-enter-delay-2,
+  .jamify-dialog,
+  .jamify-dialog-out,
+  .jamify-backdrop,
+  .jamify-backdrop-out,
+  .jamify-toast,
+  .jamify-toast-out,
+  .jamify-panel-in,
+  .jamify-row-in,
+  .jamify-track-change,
+  .jamify-drawer-in,
+  .jamify-pop {
+    animation: none;
+  }
+}
