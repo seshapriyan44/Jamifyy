@@ -5,6 +5,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { searchYouTubeMusic } from './server/youtubeSearch.ts';
+import { fetchYouTubePlaylist } from './server/youtubePlaylist.ts';
 
 dotenv.config();
 
@@ -20,6 +21,12 @@ const YOUTUBE_SEARCH_RATE_LIMIT = {
   maxTrackedIps: 5_000,
 };
 
+const YOUTUBE_PLAYLIST_RATE_LIMIT = {
+  windowMs: 60_000,
+  maxRequests: 15,
+  maxTrackedIps: 5_000,
+};
+
 interface RateLimitBucket {
   timestamps: number[];
 }
@@ -28,6 +35,7 @@ function createSearchRateLimiter(options: {
   windowMs: number;
   maxRequests: number;
   maxTrackedIps: number;
+  message?: string;
 }) {
   const buckets = new Map<string, RateLimitBucket>();
 
@@ -78,7 +86,7 @@ function createSearchRateLimiter(options: {
       res.set('X-RateLimit-Reset', String(resetAtSeconds));
       res.set('Cache-Control', 'no-store');
       res.status(429).json({
-        error: 'Too many search requests. Please wait a moment and try again.',
+        error: options.message ?? 'Too many search requests. Please wait a moment and try again.',
         code: 'RATE_LIMITED',
       });
       return;
@@ -108,6 +116,10 @@ async function startServer() {
   app.use(express.json({ limit: '100kb' }));
 
   const youtubeSearchRateLimit = createSearchRateLimiter(YOUTUBE_SEARCH_RATE_LIMIT);
+  const youtubePlaylistRateLimit = createSearchRateLimiter({
+    ...YOUTUBE_PLAYLIST_RATE_LIMIT,
+    message: 'Too many playlist import requests. Please wait a moment and try again.',
+  });
 
   // Health check for the full-stack runtime
   app.get('/api/health', (_req: Request, res: Response) => {
@@ -129,6 +141,14 @@ async function startServer() {
   // Official YouTube Data API v3 search proxy (keeps YOUTUBE_API_KEY strictly server-side)
   app.get('/api/youtube/search', youtubeSearchRateLimit, async (req: Request, res: Response) => {
     const outcome = await searchYouTubeMusic(req.query.q);
+    res.set('Cache-Control', outcome.status === 200 ? 'private, max-age=120' : 'no-store');
+    res.status(outcome.status).json(outcome.body);
+  });
+
+  // Official YouTube Data API v3 playlist import proxy (keeps YOUTUBE_API_KEY strictly server-side)
+  app.get('/api/youtube/playlist', youtubePlaylistRateLimit, async (req: Request, res: Response) => {
+    const rawPlaylist = req.query.url ?? req.query.playlistId ?? req.query.list;
+    const outcome = await fetchYouTubePlaylist(rawPlaylist);
     res.set('Cache-Control', outcome.status === 200 ? 'private, max-age=120' : 'no-store');
     res.status(outcome.status).json(outcome.body);
   });

@@ -35,6 +35,9 @@ export const VALIDATION_LIMITS = {
   YOUTUBE_DURATION_TEXT_MAX: 16,
   YOUTUBE_SEARCH_MIN: 2,
   YOUTUBE_SEARCH_MAX: 120,
+  QUEUE_MAX_ITEMS: 100,
+  PLAYLIST_IMPORT_MAX: 100,
+  PLAYLIST_URL_MAX: 500,
   ROOM_TTL_HOURS: 24,
 } as const;
 
@@ -111,6 +114,52 @@ export interface YouTubeSearchResult {
   durationSeconds: number | null;
   durationText: string | null;
   url: string;
+}
+
+export type YouTubePlaylistTrackStatus =
+  | 'playable'
+  | 'non_embeddable'
+  | 'private'
+  | 'deleted'
+  | 'unavailable';
+
+export interface YouTubePlaylistTrack {
+  position: number;
+  videoId: string;
+  title: string;
+  channelTitle: string;
+  thumbnailUrl: string;
+  durationSeconds: number | null;
+  durationText: string | null;
+  url: string;
+  availability: YouTubePlaylistTrackStatus;
+  embeddable: boolean;
+  reason: string | null;
+}
+
+export interface YouTubePlaylistMetadata {
+  playlistId: string;
+  title: string;
+  channelTitle: string;
+  thumbnailUrl: string;
+  totalItemCount: number;
+  fetchedItemCount: number;
+  playableCount: number;
+  unavailableCount: number;
+  truncated: boolean;
+  maxItems: number;
+}
+
+export interface YouTubePlaylistResponse {
+  playlist: YouTubePlaylistMetadata;
+  tracks: YouTubePlaylistTrack[];
+  cached: boolean;
+}
+
+export interface PlaylistImportBatchResult {
+  insertedIds: string[];
+  insertedCount: number;
+  newQueueCount: number;
 }
 
 export interface RoomSession {

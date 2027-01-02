@@ -2,12 +2,14 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   AlertCircle,
   Check,
+  ListMusic,
   Music,
   Plus,
   RefreshCw,
   Search,
   X,
 } from 'lucide-react';
+import { PlaylistImportModal } from './PlaylistImportModal';
 import { getReadableErrorMessage } from '../firebase/errors';
 import {
   normalizeSearchQuery,
@@ -20,6 +22,8 @@ import { validateQueueRequest } from '../utils/validation';
 
 interface YouTubeSearchPanelProps {
   onAddYouTubeTrack: (track: YouTubeSearchResult) => Promise<void>;
+  onImportYouTubePlaylist?: (tracks: YouTubeSearchResult[]) => Promise<void>;
+  currentQueueCount?: number;
   onAddManualRequest: (params: {
     title: string;
     artist: string;
@@ -63,6 +67,8 @@ function ResultThumbnail({ src, alt }: ThumbnailProps) {
  */
 export function YouTubeSearchPanel({
   onAddYouTubeTrack,
+  onImportYouTubePlaylist,
+  currentQueueCount = 0,
   onAddManualRequest,
   disabled = false,
 }: YouTubeSearchPanelProps) {
@@ -86,6 +92,7 @@ export function YouTubeSearchPanel({
   const [manualArtist, setManualArtist] = useState('');
   const [manualSubmitting, setManualSubmitting] = useState(false);
   const [manualError, setManualError] = useState<string | null>(null);
+  const [showPlaylistModal, setShowPlaylistModal] = useState(false);
 
   const debounceRef = useRef<number | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -285,13 +292,27 @@ export function YouTubeSearchPanel({
       aria-label="YouTube Music Search"
       className="space-y-4"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-display text-lg font-medium text-[#F5F6F3] tracking-[-0.02em]">
-          Add to queue
-        </h2>
-        <span className="font-mono text-[11px] text-[#707884]">
-          YouTube search
-        </span>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-baseline gap-2.5">
+          <h2 className="font-display text-lg font-medium text-[#F5F6F3] tracking-[-0.02em]">
+            Add to queue
+          </h2>
+          <span className="font-mono text-[11px] text-[#707884]">
+            YouTube search
+          </span>
+        </div>
+
+        {onImportYouTubePlaylist && (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => setShowPlaylistModal(true)}
+            className="jamify-press min-h-[38px] sm:min-h-[32px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[2px] bg-[#15181E] hover:bg-[#1D2129] border border-[#343C47] hover:border-[#C9F23D]/70 text-xs font-medium text-[#F5F6F3] hover:text-[#C9F23D] whitespace-nowrap shrink-0 transition-colors disabled:opacity-50"
+          >
+            <ListMusic className="w-3.5 h-3.5 text-[#C9F23D]" aria-hidden="true" />
+            Import playlist
+          </button>
+        )}
       </div>
 
       {/* Fused Recessed Console Search Bar */}
@@ -545,6 +566,16 @@ export function YouTubeSearchPanel({
           </form>
         )}
       </div>
+
+      {onImportYouTubePlaylist && (
+        <PlaylistImportModal
+          isOpen={showPlaylistModal}
+          currentQueueCount={currentQueueCount}
+          disabled={disabled}
+          onClose={() => setShowPlaylistModal(false)}
+          onImportTracks={onImportYouTubePlaylist}
+        />
+      )}
     </section>
   );
 }

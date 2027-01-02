@@ -171,9 +171,9 @@ export function WelcomePage({
           aria-label="Jamify introduction and room entry"
           className="w-full border-b border-[#232830]"
         >
-          <div className="w-full max-w-[1440px] mx-auto grid grid-cols-1 lg:grid-cols-12 lg:divide-x lg:divide-[#232830] items-stretch">
-            {/* Left Editorial Masthead + Open Console Form */}
-            <div className="lg:col-span-6 flex flex-col justify-between px-5 sm:px-8 lg:px-12 py-10 sm:py-12 lg:py-14 gap-10 jamify-enter">
+          <div className="w-full max-w-[1440px] mx-auto grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[auto_1fr] items-stretch">
+            {/* 1. Editorial Masthead (Mobile: 1st | Desktop: left col, top row) */}
+            <div className="lg:col-start-1 lg:col-span-6 lg:row-start-1 px-5 sm:px-8 lg:px-12 pt-9 pb-7 sm:pt-11 sm:pb-8 lg:pt-14 lg:pb-10 lg:border-r lg:border-[#232830] jamify-enter">
               <div className="space-y-5">
                 <h1 className="font-display text-[clamp(2.85rem,5.4vw,4.75rem)] font-bold tracking-[-0.045em] text-[#F5F6F3] leading-[0.98] text-balance max-w-[12ch]">
                   Listen together, in real time.
@@ -188,9 +188,47 @@ export function WelcomePage({
                   </p>
                 </div>
               </div>
+            </div>
 
-              {/* Ruled Console Entry Dock (open editorial form — zero rounded SaaS card box) */}
-              <div className="border-t border-[#232830] pt-7 space-y-6">
+            {/* 2. Kiss Land Photographic Plate (Mobile: 2nd | Desktop: right col, spanning both rows) */}
+            <div className="group lg:col-start-7 lg:col-span-6 lg:row-start-1 lg:row-span-2 relative bg-[#060708] border-y lg:border-y-0 border-[#232830] flex flex-col jamify-enter-delay-1 overflow-hidden">
+              {/* Subtle animated Kiss Land seafoam ambient light along edge of frame */}
+              <div
+                aria-hidden="true"
+                className="jamify-hero-ambient pointer-events-none absolute -right-20 top-1/4 w-96 h-96 rounded-full bg-[radial-gradient(circle,rgba(58,179,152,0.2),transparent_70%)] z-10 mix-blend-screen"
+              />
+
+              <figure className="relative w-full aspect-[16/10] sm:aspect-[16/9] lg:aspect-auto lg:flex-1 lg:min-h-[620px] flex flex-col">
+                {!heroError ? (
+                  <img
+                    src={HERO_IMAGE_SRC}
+                    alt="Matte black studio headphones beside a dark turntable playing the translucent turquoise Kiss Land vinyl record"
+                    referrerPolicy="no-referrer"
+                    onError={() => setHeroError(true)}
+                    className="w-full h-full object-cover object-[58%_center] lg:object-center lg:absolute lg:inset-0 transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.018]"
+                  />
+                ) : (
+                  <div className="w-full h-full flex-1 flex items-center justify-center bg-[#060708] jamify-draft-grid p-12">
+                    <svg
+                      width="156"
+                      height="156"
+                      viewBox="0 0 140 140"
+                      fill="none"
+                      aria-hidden="true"
+                    >
+                      <circle cx="70" cy="70" r="56" stroke="#232830" strokeWidth="2" />
+                      <circle cx="70" cy="70" r="42" stroke="#3AB398" strokeWidth="2" strokeOpacity="0.6" />
+                      <circle cx="70" cy="70" r="24" stroke="#C9F23D" strokeWidth="2" strokeDasharray="48 92" />
+                      <circle cx="70" cy="70" r="6" fill="#C9F23D" />
+                    </svg>
+                  </div>
+                )}
+              </figure>
+            </div>
+
+            {/* 3. Ruled Console Entry Dock (Mobile: 3rd | Desktop: left col, bottom row) */}
+            <div className="lg:col-start-1 lg:col-span-6 lg:row-start-2 flex flex-col justify-end px-5 sm:px-8 lg:px-12 pt-7 pb-10 sm:pt-8 sm:pb-12 lg:pt-0 lg:pb-14 lg:border-r lg:border-[#232830] jamify-enter">
+              <div className="lg:border-t lg:border-[#232830] lg:pt-7 space-y-6">
                 {/* Architectural Mode Switcher with Sliding Lime Indicator */}
                 <div
                   role="tablist"
@@ -373,43 +411,6 @@ export function WelcomePage({
                   </div>
                 </form>
               </div>
-            </div>
-
-            {/* Right Full-Bleed Kiss Land Photographic Plate */}
-            <div className="group lg:col-span-6 relative bg-[#060708] border-t lg:border-t-0 border-[#232830] flex flex-col jamify-enter-delay-1 overflow-hidden">
-              {/* Subtle animated Kiss Land seafoam ambient light along edge of frame */}
-              <div
-                aria-hidden="true"
-                className="jamify-hero-ambient pointer-events-none absolute -right-20 top-1/4 w-96 h-96 rounded-full bg-[radial-gradient(circle,rgba(58,179,152,0.2),transparent_70%)] z-10 mix-blend-screen"
-              />
-
-              <figure className="relative flex-1 min-h-[360px] sm:min-h-[460px] lg:min-h-[620px] flex flex-col">
-                {!heroError ? (
-                  <img
-                    src={HERO_IMAGE_SRC}
-                    alt="Matte black studio headphones beside a dark turntable playing the translucent turquoise Kiss Land vinyl record"
-                    referrerPolicy="no-referrer"
-                    onError={() => setHeroError(true)}
-                    className="w-full h-full object-cover object-center lg:absolute lg:inset-0 transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.018]"
-                  />
-                ) : (
-                  <div className="w-full h-full flex-1 flex items-center justify-center bg-[#060708] jamify-draft-grid p-12">
-                    <svg
-                      width="156"
-                      height="156"
-                      viewBox="0 0 140 140"
-                      fill="none"
-                      aria-hidden="true"
-                    >
-                      <circle cx="70" cy="70" r="56" stroke="#232830" strokeWidth="2" />
-                      <circle cx="70" cy="70" r="42" stroke="#3AB398" strokeWidth="2" strokeOpacity="0.6" />
-                      <circle cx="70" cy="70" r="24" stroke="#C9F23D" strokeWidth="2" strokeDasharray="48 92" />
-                      <circle cx="70" cy="70" r="6" fill="#C9F23D" />
-                    </svg>
-                  </div>
-                )}
-
-              </figure>
             </div>
           </div>
         </section>

@@ -3,6 +3,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
   limit,
   onSnapshot,
   orderBy,
@@ -23,6 +24,7 @@ import {
   type Participant,
   type PlaybackSource,
   type PlaybackStatus,
+  type PlaylistImportBatchResult,
   type QueueItem,
   type QueueItemStatus,
   type Room,
@@ -616,6 +618,241 @@ export async function addYouTubeTrackToQueue(params: {
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
   }
+}
+
+export interface BatchQueuePlan {
+  remainingCapacity: number;
+  basePosition: number;
+  newQueueCount: number;
+  positions: number[];
+}
+
+/**
+ * Pure planner that enforces the 100-item active queue limit without silent truncation
+ * and guarantees strictly increasing positions above every existing queue entry.
+ */
+export function computeYouTubeBatchPlan(params: {
+  existingPositions: number[];
+  tracksToAdd: number;
+  nowMs?: number;
+  maxQueueItems?: number;
+}): BatchQueuePlan {
+  const maxQueueItems = params.maxQueueItems ?? VALIDATION_LIMITS.QUEUE_MAX_ITEMS;
+  const existingCount = params.existingPositions.length;
+  const remainingCapacity = Math.max(0, maxQueueItems - existingCount);
+
+  if (params.tracksToAdd <= 0) {
+    throw new Error('Select at least one playable track to import.');
+  }
+
+  if (params.tracksToAdd > VALIDATION_LIMITS.PLAYLIST_IMPORT_MAX) {
+    throw new Error(
+      `You can import up to ${VALIDATION_LIMITS.PLAYLIST_IMPORT_MAX} tracks at a time.`,
+    );
+  }
+
+  if (remainingCapacity === 0) {
+    throw new Error(
+      `The room queue is full (${existingCount}/${maxQueueItems} tracks). Remove some tracks before importing a playlist.`,
+    );
+  }
+
+  if (params.tracksToAdd > remainingCapacity) {
+    const excess = params.tracksToAdd - remainingCapacity;
+    throw new Error(
+      `Only ${remainingCapacity} ${remainingCapacity === 1 ? 'spot' : 'spots'} left in the queue (${existingCount}/${maxQueueItems} used). Deselect ${excess} ${excess === 1 ? 'track' : 'tracks'} before importing.`,
+    );
+  }
+
+  const maxExistingPosition = params.existingPositions.reduce(
+    (max, pos) => (typeof pos === 'number' && Number.isFinite(pos) && pos > max ? pos : max),
+    0,
+  );
+  const nowMs = params.nowMs ?? Date.now();
+  const basePosition = Math.max(nowMs, maxExistingPosition + 1);
+  const positions = Array.from({ length: params.tracksToAdd }, (_, index) => basePosition + index);
+
+  return {
+    remainingCapacity,
+    basePosition,
+    newQueueCount: existingCount + params.tracksToAdd,
+    positions,
+  };
+}
+
+function buildValidatedYouTubeQueuePayload(params: {
+  id: string;
+  uid: string;
+  authorName: string;
+  track: YouTubeSearchResult;
+  position: number;
+  roomInstanceId: string;
+}): Record<string, unknown> {
+  const videoId = params.track.videoId.trim();
+  if (!VALIDATION_LIMITS.YOUTUBE_VIDEO_ID_PATTERN.test(videoId)) {
+    throw new Error('One or more selected tracks have an invalid YouTube video ID.');
+  }
+
+  const cleanTitle = params.track.title.trim().slice(0, VALIDATION_LIMITS.QUEUE_TITLE_MAX);
+  if (cleanTitle.length < VALIDATION_LIMITS.QUEUE_TITLE_MIN) {
+    throw new Error('One or more selected tracks are missing a title.');
+  }
+
+  const cleanChannel = params.track.channelTitle.trim().slice(0, VALIDATION_LIMITS.QUEUE_ARTIST_MAX);
+  const cleanThumb = params.track.thumbnailUrl.trim().slice(0, VALIDATION_LIMITS.QUEUE_URL_MAX);
+  if (cleanThumb && !isSafeExternalUrl(cleanThumb)) {
+    throw new Error('One or more selected tracks have an invalid thumbnail URL.');
+  }
+
+  const payload: Record<string, unknown> = {
+    id: params.id,
+    title: cleanTitle,
+    artist: cleanChannel,
+    source: 'youtube',
+    status: 'ready',
+    externalUrl: `https://www.youtube.com/watch?v=${videoId}`,
+    youtubeVideoId: videoId,
+    thumbnailUrl: cleanThumb,
+    addedByUid: params.uid,
+    addedByName: params.authorName,
+    position: params.position,
+    createdAt: serverTimestamp(),
+  };
+
+  if (params.roomInstanceId) {
+    payload.roomInstanceId = params.roomInstanceId;
+  }
+
+  if (
+    typeof params.track.durationSeconds === 'number' &&
+    Number.isFinite(params.track.durationSeconds) &&
+    params.track.durationSeconds >= 0 &&
+    params.track.durationSeconds <= 86400
+  ) {
+    payload.durationSeconds = params.track.durationSeconds;
+  }
+
+  if (typeof params.track.durationText === 'string' && params.track.durationText.trim()) {
+    payload.durationText = params.track.durationText
+      .trim()
+      .slice(0, VALIDATION_LIMITS.YOUTUBE_DURATION_TEXT_MAX);
+  }
+
+  return payload;
+}
+
+/**
+ * Atomically inserts multiple playable YouTube tracks into the shared queue using writeBatch.
+ * Preserves exact playlist order, prevents position collisions, respects roomInstanceId isolation,
+ * and enforces the 100-item active queue limit without silent truncation.
+ */
+export async function addYouTubeTracksBatch(params: {
+  roomCode: string;
+  uid: string;
+  username: string;
+  tracks: YouTubeSearchResult[];
+  roomInstanceId?: string;
+}): Promise<PlaylistImportBatchResult> {
+  const code = normalizeRoomCode(params.roomCode);
+  if (!VALIDATION_LIMITS.ROOM_CODE_PATTERN.test(code)) {
+    throw new Error('Invalid room code.');
+  }
+
+  if (!Array.isArray(params.tracks) || params.tracks.length === 0) {
+    throw new Error('Select at least one playable track to import.');
+  }
+
+  if (params.tracks.length > VALIDATION_LIMITS.PLAYLIST_IMPORT_MAX) {
+    throw new Error(
+      `You can import up to ${VALIDATION_LIMITS.PLAYLIST_IMPORT_MAX} tracks at a time.`,
+    );
+  }
+
+  const cleanInstanceId = params.roomInstanceId?.trim() ?? '';
+  if (cleanInstanceId && !VALIDATION_LIMITS.ID_PATTERN.test(cleanInstanceId)) {
+    throw new Error('Invalid room instance identifier.');
+  }
+
+  // Fetch authoritative participant display name so Firestore security rules pass strictly
+  let authorName = params.username.trim().slice(0, VALIDATION_LIMITS.USERNAME_MAX);
+  try {
+    const memberSnap = await getDoc(participantDocRef(code, params.uid));
+    if (!memberSnap.exists()) {
+      throw new Error('You must be in this room to import a playlist into the queue.');
+    }
+    authorName = (memberSnap.data() as Participant).username;
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('must be in this room')) {
+      throw error;
+    }
+    handleFirestoreError(error, OperationType.GET, `rooms/${code}/participants/${params.uid}`);
+  }
+
+  // Read current active queue for accurate capacity checking & collision-free positioning
+  let existingPositions: number[] = [];
+  try {
+    const queueQuery = cleanInstanceId
+      ? query(
+          queueColRef(code),
+          where('roomInstanceId', '==', cleanInstanceId),
+          limit(VALIDATION_LIMITS.QUEUE_MAX_ITEMS),
+        )
+      : query(
+          queueColRef(code),
+          orderBy('position', 'asc'),
+          limit(VALIDATION_LIMITS.QUEUE_MAX_ITEMS),
+        );
+    const snapshot = await getDocs(queueQuery);
+    existingPositions = snapshot.docs.map((d) => {
+      const pos = d.data()?.position;
+      return typeof pos === 'number' && Number.isFinite(pos) ? pos : 0;
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, `rooms/${code}/queue`);
+  }
+
+  const plan = computeYouTubeBatchPlan({
+    existingPositions,
+    tracksToAdd: params.tracks.length,
+  });
+
+  // Pre-validate every track and prepare unique IDs before committing the atomic batch
+  const usedIds = new Set<string>();
+  const batchEntries = params.tracks.map((track, index) => {
+    let id = generateQueueItemId();
+    while (usedIds.has(id)) {
+      id = generateQueueItemId();
+    }
+    usedIds.add(id);
+
+    const payload = buildValidatedYouTubeQueuePayload({
+      id,
+      uid: params.uid,
+      authorName,
+      track,
+      position: plan.positions[index],
+      roomInstanceId: cleanInstanceId,
+    });
+
+    return { id, payload };
+  });
+
+  const batch = writeBatch(db);
+  for (const entry of batchEntries) {
+    batch.set(queueDocRef(code, entry.id), entry.payload);
+  }
+
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `rooms/${code}/queue`);
+  }
+
+  return {
+    insertedIds: batchEntries.map((entry) => entry.id),
+    insertedCount: batchEntries.length,
+    newQueueCount: plan.newQueueCount,
+  };
 }
 
 /**

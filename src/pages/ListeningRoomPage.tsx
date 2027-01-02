@@ -13,6 +13,7 @@ import { buildDisconnectedMessage, useRoom } from '../hooks/useRoom';
 import {
   addQueueRequest,
   addYouTubeTrackToQueue,
+  addYouTubeTracksBatch,
   disconnectParticipant,
   endRoom,
   leaveRoom,
@@ -496,6 +497,20 @@ export function ListeningRoomPage({
     onNotify('Added YouTube track to queue', 'success');
   };
 
+  const handleImportYouTubePlaylist = async (tracks: YouTubeSearchResult[]) => {
+    const result = await addYouTubeTracksBatch({
+      roomCode,
+      uid,
+      username,
+      tracks,
+      roomInstanceId: room?.roomInstanceId,
+    });
+    onNotify(
+      `Imported ${result.insertedCount} ${result.insertedCount === 1 ? 'track' : 'tracks'} to queue`,
+      'success',
+    );
+  };
+
   const handleAddRequest = async (params: {
     title: string;
     artist: string;
@@ -763,6 +778,8 @@ export function ListeningRoomPage({
           >
             <YouTubeSearchPanel
               onAddYouTubeTrack={handleAddYouTubeTrack}
+              onImportYouTubePlaylist={handleImportYouTubePlaylist}
+              currentQueueCount={queue.length}
               onAddManualRequest={handleAddRequest}
             />
           </div>
